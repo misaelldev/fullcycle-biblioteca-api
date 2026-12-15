@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from datetime import datetime
 from typing import Optional
 
@@ -11,6 +11,13 @@ class BookCreate(BaseModel):
     year: Optional[int] = None
 
 
+class BookUpdate(BaseModel):
+    title: Optional[str] = Field(None, min_length=1)
+    author: Optional[str] = Field(None, min_length=1)
+    isbn: Optional[str] = Field(None, min_length=10)
+    year: Optional[int] = None
+
+
 class BookResponse(BaseModel):
     id: int
     title: str
@@ -19,8 +26,7 @@ class BookResponse(BaseModel):
     year: Optional[int]
     available: bool
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # --- Member ---
@@ -30,20 +36,26 @@ class MemberCreate(BaseModel):
     phone: Optional[str] = None
 
 
+class MemberUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=1)
+    email: Optional[str] = None
+    phone: Optional[str] = None
+
+
 class MemberResponse(BaseModel):
     id: int
     name: str
     email: str
     phone: Optional[str]
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # --- Loan ---
 class LoanCreate(BaseModel):
     book_id: int
     member_id: int
+    days: int = Field(default=7, ge=1, le=60)
 
 
 class LoanResponse(BaseModel):
@@ -51,8 +63,13 @@ class LoanResponse(BaseModel):
     book_id: int
     member_id: int
     loan_date: datetime
+    due_date: datetime
     return_date: Optional[datetime]
     returned: bool
+    is_overdue: bool
+    days_overdue: int
+    fine_amount: float
+    book: Optional[BookResponse] = None
+    member: Optional[MemberResponse] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

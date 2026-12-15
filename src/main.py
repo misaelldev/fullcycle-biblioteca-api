@@ -1,13 +1,12 @@
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from src.database import engine, Base
-from src.routers import books, members, loans
+from src.routers import books, members, loans, seed
 from src.config import settings
 
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title=settings.app_name)
-
-from fastapi.middleware.cors import CORSMiddleware
 
 app.add_middleware(
     CORSMiddleware,
@@ -19,6 +18,7 @@ app.add_middleware(
 app.include_router(books.router)
 app.include_router(members.router)
 app.include_router(loans.router)
+app.include_router(seed.router)
 
 
 @app.get("/")
