@@ -1,6 +1,3 @@
-Aqui está o **`README.md`** pronto para copiar e colar na raiz do projeto (já com os links dos prints ativados):
-
-```markdown
 # Biblioteca Digital — sistema full stack de gerenciamento de acervo
 
 Sistema web para gerenciar o acervo de uma biblioteca: cadastro de livros e leitores, capas automáticas via ISBN, controle de empréstimos, prazos de devolução, alertas de atraso com cálculo de multa e carga de dados de demonstração com um clique.
