@@ -4,7 +4,7 @@ Sistema web para gerenciar o acervo de uma biblioteca: cadastro de livros e leit
 
 **Stack:** Python · FastAPI · SQLAlchemy · Pydantic v2 · PostgreSQL · React (Vite) · Tailwind CSS · Nginx · Docker Compose · Pytest · GitHub Actions
 
-> **Sobre a origem do projeto:** a API nasceu como trabalho do curso de Engenharia de Software da FullCycle. Em dezembro de 2026, evoluí o projeto por conta própria: construí o front-end em React + Tailwind CSS, adicionei regras reais de negócio (prazos, atrasos, multas, CRUD completo e capas via Open Library) e containerizei a aplicação de ponta a ponta.
+> **Sobre a origem do projeto:** a API nasceu como trabalho do curso de Engenharia de Software do Geração Tech 4.0. Em dezembro de 2026, evoluí o projeto por conta própria: construí o front-end em React + Tailwind CSS, adicionei regras reais de negócio (prazos, atrasos, multas, CRUD completo e capas via Open Library) e containerizei a aplicação de ponta a ponta.
 
 ![Acervo com capas](docs/print-acervo.png)
 ![Empréstimos e atrasos](docs/print-emprestimos.png)
