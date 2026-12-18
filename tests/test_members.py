@@ -2,11 +2,9 @@ from fastapi.testclient import TestClient
 
 
 def test_create_member(client):
-    response = client.post("/members/", json={
-        "name": "Misael",
-        "email": "misael@test.com",
-        "phone": "11999999999"
-    })
+    response = client.post(
+        "/members/", json={"name": "Misael", "email": "misael@test.com", "phone": "11999999999"}
+    )
     assert response.status_code == 201
     assert response.json()["name"] == "Misael"
 
@@ -46,9 +44,9 @@ def test_get_member_not_found(client: TestClient):
 
 
 def test_update_member_partial(client):
-    member = client.post("/members/", json={
-        "name": "João", "email": "joao@test.com", "phone": "85988880000"
-    }).json()
+    member = client.post(
+        "/members/", json={"name": "João", "email": "joao@test.com", "phone": "85988880000"}
+    ).json()
 
     response = client.put(f"/members/{member['id']}", json={"phone": "85999991111"})
     assert response.status_code == 200
@@ -71,7 +69,9 @@ def test_update_member_not_found(client):
 
 
 def test_delete_member_without_loans(client):
-    member = client.post("/members/", json={"name": "Sem Empréstimo", "email": "sem@test.com"}).json()
+    member = client.post(
+        "/members/", json={"name": "Sem Empréstimo", "email": "sem@test.com"}
+    ).json()
 
     response = client.delete(f"/members/{member['id']}")
     assert response.status_code in (200, 204)
@@ -79,10 +79,13 @@ def test_delete_member_without_loans(client):
 
 
 def test_delete_member_with_loan_blocked(client):
-    book = client.post("/books/", json={
-        "title": "Clean Code", "author": "Robert C. Martin", "isbn": "9780132350884"
-    }).json()
-    member = client.post("/members/", json={"name": "Com Empréstimo", "email": "com@test.com"}).json()
+    book = client.post(
+        "/books/",
+        json={"title": "Clean Code", "author": "Robert C. Martin", "isbn": "9780132350884"},
+    ).json()
+    member = client.post(
+        "/members/", json={"name": "Com Empréstimo", "email": "com@test.com"}
+    ).json()
     client.post("/loans/", json={"book_id": book["id"], "member_id": member["id"]})
 
     assert client.delete(f"/members/{member['id']}").status_code == 400
