@@ -1,9 +1,11 @@
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
-from typing import Optional
-from src.database import get_db
+
 from src import models, schemas
+from src.database import get_db
 
 router = APIRouter(prefix="/members", tags=["members"])
 
@@ -48,9 +50,7 @@ def get_member(member_id: int, db: Session = Depends(get_db)):
 
 
 @router.put("/{member_id}", response_model=schemas.MemberResponse)
-def update_member(
-    member_id: int, payload: schemas.MemberUpdate, db: Session = Depends(get_db)
-):
+def update_member(member_id: int, payload: schemas.MemberUpdate, db: Session = Depends(get_db)):
     member = db.query(models.Member).filter(models.Member.id == member_id).first()
     if not member:
         raise HTTPException(status_code=404, detail="Membro não encontrado")
@@ -58,9 +58,7 @@ def update_member(
     update_data = payload.model_dump(exclude_unset=True)
     if "email" in update_data and update_data["email"] != member.email:
         duplicate = (
-            db.query(models.Member)
-            .filter(models.Member.email == update_data["email"])
-            .first()
+            db.query(models.Member).filter(models.Member.email == update_data["email"]).first()
         )
         if duplicate:
             raise HTTPException(status_code=400, detail="E-mail já cadastrado")

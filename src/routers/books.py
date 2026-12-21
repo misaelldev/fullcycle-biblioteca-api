@@ -1,9 +1,11 @@
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
-from typing import Optional
-from src.database import get_db
+
 from src import models, schemas
+from src.database import get_db
 
 router = APIRouter(prefix="/books", tags=["books"])
 
@@ -77,9 +79,7 @@ def delete_book(book_id: int, db: Session = Depends(get_db)):
     if not book:
         raise HTTPException(status_code=404, detail="Livro não encontrado")
     if not book.available:
-        raise HTTPException(
-            status_code=400, detail="Não é possível excluir um livro emprestado"
-        )
+        raise HTTPException(status_code=400, detail="Não é possível excluir um livro emprestado")
     has_history = db.query(models.Loan).filter(models.Loan.book_id == book_id).first()
     if has_history:
         raise HTTPException(

@@ -1,9 +1,11 @@
+from datetime import UTC, datetime, timedelta
+from typing import Literal, Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session, joinedload
-from datetime import datetime, timedelta, UTC
-from typing import Literal, Optional
-from src.database import get_db
+
 from src import models, schemas
+from src.database import get_db
 
 router = APIRouter(prefix="/loans", tags=["loans"])
 
@@ -74,9 +76,7 @@ def list_loans(
     elif status == "active":
         query = query.filter(models.Loan.returned.is_(False))
     elif status == "overdue":
-        query = query.filter(
-            models.Loan.returned.is_(False), models.Loan.due_date < now
-        )
+        query = query.filter(models.Loan.returned.is_(False), models.Loan.due_date < now)
 
     return query.order_by(models.Loan.id.desc()).offset(skip).limit(limit).all()
 

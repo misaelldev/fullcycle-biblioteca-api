@@ -1,8 +1,10 @@
+from datetime import UTC, datetime, timedelta
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
-from datetime import datetime, timedelta, UTC
-from src.database import get_db
+
 from src import models
+from src.database import get_db
 
 router = APIRouter(prefix="/seed", tags=["seed"])
 
