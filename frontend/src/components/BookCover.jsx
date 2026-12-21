@@ -8,7 +8,7 @@ export function BookCover({ isbn, title }) {
 
   if (!cleanIsbn || failed) {
     return (
-      <div className="flex h-28 w-20 shrink-0 flex-col items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-blue-700 p-2 text-center text-white shadow-sm">
+      <div className="flex h-28 w-20 shrink-0 flex-col items-center justify-center rounded-lg bg-gradient-to-br from-indigo-600 to-blue-700 p-2 text-center text-white shadow-sm dark:border dark:border-indigo-500/30 dark:from-indigo-700 dark:to-blue-900">
         <BookOpen className="mb-1 h-5 w-5 opacity-90" />
         <span className="line-clamp-2 text-[10px] font-medium leading-tight opacity-90">
           {title}
@@ -22,7 +22,7 @@ export function BookCover({ isbn, title }) {
       src={coverUrl}
       alt={`Capa de ${title}`}
       onError={() => setFailed(true)}
-      className="h-28 w-20 shrink-0 rounded-lg border border-slate-200 object-cover shadow-sm"
+      className="h-28 w-20 shrink-0 rounded-lg border border-slate-200 bg-slate-100 object-cover shadow-sm dark:border-slate-700 dark:bg-slate-800"
     />
   );
 }
