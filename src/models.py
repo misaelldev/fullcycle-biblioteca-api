@@ -50,6 +50,9 @@ class Loan(Base):
     )
     return_date = Column(DateTime, nullable=True)
     returned = Column(Boolean, default=False)
+    return_date = Column(DateTime, nullable=True)
+    returned = Column(Boolean, default=False)
+    reminder_sent_at = Column(DateTime, nullable=True)
 
     book = relationship("Book", back_populates="loans")
     member = relationship("Member", back_populates="loans")

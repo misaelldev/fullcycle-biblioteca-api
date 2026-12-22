@@ -9,6 +9,14 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./biblioteca.db"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
 
+    # Notificações por e-mail (SMTP Gmail)
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    reminder_days_before: int = 2
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @property

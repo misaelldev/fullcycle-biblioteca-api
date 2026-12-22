@@ -1,4 +1,7 @@
 from datetime import UTC, datetime, timedelta
+
+from src.config import settings
+from src.services.email_service import send_due_reminder_email
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -92,3 +95,44 @@ def get_loan(loan_id: int, db: Session = Depends(get_db)):
     if not loan:
         raise HTTPException(status_code=404, detail="Empréstimo não encontrado")
     return loan
+
+@router.post("/reminders/send")
+def send_due_reminders(db: Session = Depends(get_db)):
+    now = datetime.now(UTC)
+    limit = now + timedelta(days=settings.reminder_days_before)
+
+    pending_loans = (
+    db.query(models.Loan)
+    .filter(
+        models.Loan.returned.is_(False),
+        models.Loan.reminder_sent_at.is_(None),
+        models.Loan.due_date <= limit,
+    )
+    .all()
+)
+
+    sent = 0
+    skipped = 0
+
+    for loan in pending_loans:
+        ok = send_due_reminder_email(
+            to_email=loan.member.email,
+            member_name=loan.member.name,
+            book_title=loan.book.title,
+            due_date=loan.due_date,
+        )
+        if ok:
+            loan.reminder_sent_at = datetime.now(UTC)
+            sent += 1
+        else:
+            skipped += 1
+
+    if sent > 0:
+        db.commit()
+
+    return {
+        "checked": len(pending_loans),
+        "sent": sent,
+        "skipped": skipped,
+        "window_days": settings.reminder_days_before,
+    }
