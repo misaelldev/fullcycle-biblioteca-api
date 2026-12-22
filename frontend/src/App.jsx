@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Sun,
   Moon,
+  Mail,
 } from "lucide-react";
 import {
   listBooks,
@@ -29,6 +30,7 @@ import {
   listLoans,
   createLoan,
   returnLoan,
+  sendDueReminders,
   seedDatabase,
 } from "./api";
 import { BookCover } from "./components/BookCover";
@@ -60,6 +62,7 @@ export default function App() {
   const [loans, setLoans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [seeding, setSeeding] = useState(false);
+  const [sendingReminders, setSendingReminders] = useState(false);
 
   // Tema (lê a classe aplicada pelo script do index.html)
   const [isDark, setIsDark] = useState(() => {
@@ -228,6 +231,25 @@ export default function App() {
       await loadAll();
     } catch (err) {
       toast.error(err.message);
+    }
+  }
+
+  async function handleSendReminders() {
+    try {
+      setSendingReminders(true);
+      const data = await sendDueReminders();
+      if (data.sent > 0) {
+        toast.success(`${data.sent} lembrete(s) enviado(s) por e-mail!`);
+      } else if (data.checked === 0) {
+        toast.info(`Nenhum empréstimo pendente na janela de ${data.window_days} dia(s).`);
+      } else {
+        toast.warning(`Verificados: ${data.checked} · Ignorados: ${data.skipped}`);
+      }
+      await loadAll();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setSendingReminders(false);
     }
   }
 
@@ -639,7 +661,6 @@ export default function App() {
           </section>
         )}
 
-        {/* ABA: EMPRÉSTIMOS */}
         {tab === "emprestimos" && (
           <section className="mt-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -663,6 +684,16 @@ export default function App() {
                   </button>
                 ))}
               </div>
+
+              <button
+                type="button"
+                onClick={handleSendReminders}
+                disabled={sendingReminders}
+                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Mail className="h-4 w-4" />
+                {sendingReminders ? "Enviando..." : "Enviar lembretes"}
+              </button>
             </div>
 
             {filteredLoans.length === 0 ? (

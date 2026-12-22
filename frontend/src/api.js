@@ -89,6 +89,9 @@ export const createLoan = ({ bookId, memberId, days = 7 }) =>
 export const returnLoan = (loanId) =>
   request(`/loans/${loanId}/return`, { method: "POST" });
 
+export const sendDueReminders = () =>
+  request("/loans/reminders/send", { method: "POST" });
+
 // ---- Seed de demonstração ----
 export const seedDatabase = () =>
   request("/seed/", { method: "POST" });
