@@ -35,6 +35,10 @@ import {
 } from "./api";
 import { BookCover } from "./components/BookCover";
 import { LoanModal } from "./components/LoanModal";
+import { ConfirmModal } from "./components/ConfirmModal";
+
+const SHOW_DEMO_SEED =
+  import.meta.env.DEV || import.meta.env.VITE_ENABLE_SEED === "true";
 
 const inputClass =
   "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400";
@@ -74,6 +78,9 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [bookAvailability, setBookAvailability] = useState("all");
   const [loanFilter, setLoanFilter] = useState("all");
+  const [memberSearch, setMemberSearch] = useState("");
+  const [loanSearch, setLoanSearch] = useState("");
+  const [pendingDelete, setPendingDelete] = useState(null);
 
   // Formulários e edição
   const [bookForm, setBookForm] = useState({ title: "", author: "", isbn: "", year: "" });
@@ -164,16 +171,6 @@ export default function App() {
     });
   }
 
-  async function handleDeleteBook(book) {
-    try {
-      await deleteBook(book.id);
-      toast.success(`"${book.title}" removido do acervo.`);
-      await loadAll();
-    } catch (err) {
-      toast.error(err.message);
-    }
-  }
-
   // --- Membros ---
   async function handleMemberSubmit(e) {
     e.preventDefault();
@@ -202,13 +199,20 @@ export default function App() {
     });
   }
 
-  async function handleDeleteMember(member) {
+  async function handleConfirmDelete() {
+    if (!pendingDelete) return;
     try {
-      await deleteMember(member.id);
-      toast.success(`Leitor ${member.name} removido.`);
+      if (pendingDelete.type === "book") {
+        await deleteBook(pendingDelete.item.id);
+        toast.success(`"${pendingDelete.item.title}" removido do acervo.`);
+      } else {
+        await deleteMember(pendingDelete.item.id);
+        toast.success(`Leitor ${pendingDelete.item.name} removido.`);
+      }
       await loadAll();
     } catch (err) {
       toast.error(err.message);
+      throw err;
     }
   }
 
@@ -268,11 +272,35 @@ export default function App() {
     return true;
   });
 
+  const filteredMembers = members.filter((member) =>
+    `${member.name} ${member.email} ${member.phone ?? ""}`
+      .toLowerCase()
+      .includes(memberSearch.toLowerCase())
+  );
+
+  const getLoanBookTitle = (loan) =>
+    loan.book?.title ??
+    books.find((b) => b.id === loan.book_id)?.title ??
+    `Livro #${loan.book_id}`;
+
+  const getLoanMemberName = (loan) =>
+    loan.member?.name ??
+    members.find((m) => m.id === loan.member_id)?.name ??
+    `Membro #${loan.member_id}`;
+
   const filteredLoans = loans.filter((loan) => {
-    if (loanFilter === "active") return !loan.returned;
-    if (loanFilter === "overdue") return loan.is_overdue;
-    if (loanFilter === "returned") return loan.returned;
-    return true;
+    if (loanFilter === "active" && loan.returned) return false;
+    if (loanFilter === "overdue" && !loan.is_overdue) return false;
+    if (loanFilter === "returned" && !loan.returned) return false;
+
+    if (!loanSearch.trim()) return true;
+    const memberEmail =
+      loan.member?.email ??
+      members.find((m) => m.id === loan.member_id)?.email ??
+      "";
+    return `${getLoanBookTitle(loan)} ${getLoanMemberName(loan)} ${memberEmail}`
+      .toLowerCase()
+      .includes(loanSearch.toLowerCase());
   });
 
   return (
@@ -307,14 +335,16 @@ export default function App() {
               {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
 
-            <button
-              onClick={handleSeed}
-              disabled={seeding}
-              className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25"
-            >
-              <Sparkles className="h-4 w-4" />
-              {seeding ? "Carregando..." : "Carregar dados de demo"}
-            </button>
+            {SHOW_DEMO_SEED && (
+              <button
+                onClick={handleSeed}
+                disabled={seeding}
+                className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25"
+              >
+                <Sparkles className="h-4 w-4" />
+                {seeding ? "Carregando..." : "Carregar dados de demo"}
+              </button>
+            )}
           </div>
         </div>
       </header>
@@ -467,7 +497,9 @@ export default function App() {
                     Nenhum livro encontrado
                   </p>
                   <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Cadastre um livro ao lado ou clique em &ldquo;Carregar dados de demo&rdquo; no topo.
+                    {SHOW_DEMO_SEED
+                      ? 'Cadastre um livro ao lado ou clique em "Carregar dados de demo" no topo.'
+                      : "Cadastre um novo livro usando o formulário ao lado."}
                   </p>
                 </div>
               ) : (
@@ -526,7 +558,7 @@ export default function App() {
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
                             <button
-                              onClick={() => handleDeleteBook(book)}
+                              onClick={() => setPendingDelete({ type: "book", item: book })}
                               title="Excluir livro"
                               className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-500/15 dark:hover:text-rose-400"
                             >
@@ -604,16 +636,28 @@ export default function App() {
               </div>
             </form>
 
-            <div className="lg:col-span-8">
-              {members.length === 0 ? (
+            <div className="space-y-4 lg:col-span-8">
+              <div className="relative">
+                <Search className="absolute top-3 left-3.5 h-4 w-4 text-slate-400 dark:text-slate-500" />
+                <input
+                  placeholder="Buscar por nome, e-mail ou telefone..."
+                  value={memberSearch}
+                  onChange={(e) => setMemberSearch(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-4 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400"
+                />
+              </div>
+
+              {filteredMembers.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">
                   <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                    Nenhum leitor cadastrado
+                    {members.length === 0
+                      ? "Nenhum leitor cadastrado"
+                      : "Nenhum leitor encontrado"}
                   </p>
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {members.map((member) => (
+                  {filteredMembers.map((member) => (
                     <div
                       key={member.id}
                       className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs dark:border-slate-800 dark:bg-slate-900"
@@ -646,7 +690,7 @@ export default function App() {
                           <Pencil className="h-4 w-4" />
                         </button>
                         <button
-                          onClick={() => handleDeleteMember(member)}
+                          onClick={() => setPendingDelete({ type: "member", item: member })}
                           title="Excluir leitor"
                           className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-500/15 dark:hover:text-rose-400"
                         >
@@ -661,6 +705,7 @@ export default function App() {
           </section>
         )}
 
+        {/* ABA: EMPRÉSTIMOS */}
         {tab === "emprestimos" && (
           <section className="mt-6 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -696,6 +741,16 @@ export default function App() {
               </button>
             </div>
 
+            <div className="relative">
+              <Search className="absolute top-3 left-3.5 h-4 w-4 text-slate-400 dark:text-slate-500" />
+              <input
+                placeholder="Buscar empréstimo por livro, leitor ou e-mail..."
+                value={loanSearch}
+                onChange={(e) => setLoanSearch(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pr-4 pl-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400"
+              />
+            </div>
+
             {filteredLoans.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center dark:border-slate-700 dark:bg-slate-900">
                 <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
@@ -705,14 +760,8 @@ export default function App() {
             ) : (
               <div className="space-y-3">
                 {filteredLoans.map((loan) => {
-                  const bookTitle =
-                    loan.book?.title ??
-                    books.find((b) => b.id === loan.book_id)?.title ??
-                    `Livro #${loan.book_id}`;
-                  const memberName =
-                    loan.member?.name ??
-                    members.find((m) => m.id === loan.member_id)?.name ??
-                    `Membro #${loan.member_id}`;
+                  const bookTitle = getLoanBookTitle(loan);
+                  const memberName = getLoanMemberName(loan);
 
                   return (
                     <div
@@ -742,6 +791,13 @@ export default function App() {
                             <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:bg-sky-500/15 dark:text-sky-400">
                               <Clock className="h-3 w-3" />
                               No prazo
+                            </span>
+                          )}
+
+                          {loan.reminder_sent_at && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                              <Mail className="h-3 w-3" />
+                              Lembrete enviado em {formatDate(loan.reminder_sent_at)}
                             </span>
                           )}
                         </div>
@@ -782,6 +838,22 @@ export default function App() {
         members={members}
         onClose={() => setSelectedBookForLoan(null)}
         onConfirm={handleConfirmLoan}
+      />
+
+      {/* Modal de confirmação de exclusão */}
+      <ConfirmModal
+        open={Boolean(pendingDelete)}
+        title={
+          pendingDelete?.type === "book" ? "Excluir livro" : "Excluir leitor"
+        }
+        description={
+          pendingDelete?.type === "book"
+            ? `Tem certeza que deseja remover "${pendingDelete.item.title}" do acervo? Essa ação não pode ser desfeita.`
+            : `Tem certeza que deseja remover o leitor "${pendingDelete?.item?.name}"? Essa ação não pode ser desfeita.`
+        }
+        confirmLabel="Excluir"
+        onClose={() => setPendingDelete(null)}
+        onConfirm={handleConfirmDelete}
       />
     </div>
   );

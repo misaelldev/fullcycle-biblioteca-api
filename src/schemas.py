@@ -70,6 +70,7 @@ class LoanResponse(BaseModel):
     is_overdue: bool
     days_overdue: int
     fine_amount: float
+    reminder_sent_at: Optional[datetime] = None
     book: Optional[BookResponse] = None
     member: Optional[MemberResponse] = None
 
