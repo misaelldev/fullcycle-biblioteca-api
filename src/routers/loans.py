@@ -1,14 +1,13 @@
 from datetime import UTC, datetime, timedelta
-
-from src.config import settings
-from src.services.email_service import send_due_reminder_email
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session, joinedload
 
 from src import models, schemas
+from src.config import settings
 from src.database import get_db
+from src.services.email_service import send_due_reminder_email
 
 router = APIRouter(prefix="/loans", tags=["loans"])
 
