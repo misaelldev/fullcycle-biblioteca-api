@@ -1,12 +1,67 @@
 const BASE_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+const TOKEN_KEY = "biblioteca_token";
+
+let unauthorizedHandler = null;
+
+export function getStoredToken() {
+  try {
+    return localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredToken(token) {
+  try {
+    localStorage.setItem(TOKEN_KEY, token);
+  } catch {
+    // Ignora caso localStorage esteja bloqueado
+  }
+}
+
+export function clearStoredToken() {
+  try {
+    localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    // Ignora caso localStorage esteja bloqueado
+  }
+}
+
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = handler;
+}
 
 async function request(path, options = {}) {
+  const {
+    headers: customHeaders,
+    auth = true,
+    handleUnauthorized = true,
+    ...fetchOptions
+  } = options;
+
+  const token = auth ? getStoredToken() : null;
+  const headers = {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...customHeaders,
+  };
+
   const response = await fetch(`${BASE_URL}${path}`, {
-    headers: { "Content-Type": "application/json" },
-    ...options,
+    ...fetchOptions,
+    headers,
   });
 
   if (!response.ok) {
+    if (
+      response.status === 401 &&
+      auth &&
+      token &&
+      handleUnauthorized &&
+      typeof unauthorizedHandler === "function"
+    ) {
+      unauthorizedHandler();
+    }
+
     let message = `Erro ${response.status}`;
     try {
       const data = await response.json();
@@ -28,12 +83,24 @@ async function request(path, options = {}) {
   return response.json();
 }
 
+// ---- Autenticação ----
+export const login = ({ email, password }) =>
+  request("/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, password }),
+    auth: false,
+    handleUnauthorized: false,
+  });
+
+export const getMe = ({ silent = false } = {}) =>
+  request("/auth/me", { handleUnauthorized: !silent });
+
 // ---- Livros ----
 export const listBooks = ({ search = "", available = null } = {}) => {
   const params = new URLSearchParams({ skip: "0", limit: "100" });
   if (search.trim()) params.set("search", search.trim());
   if (available !== null) params.set("available", String(available));
-  return request(`/books/?${params.toString()}`);
+  return request(`/books/?${params.toString()}`, { auth: false });
 };
 
 export const createBook = ({ title, author, isbn, year }) =>

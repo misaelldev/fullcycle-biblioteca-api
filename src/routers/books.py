@@ -6,11 +6,17 @@ from sqlalchemy.orm import Session
 
 from src import models, schemas
 from src.database import get_db
+from src.security import get_current_admin
 
 router = APIRouter(prefix="/books", tags=["books"])
 
 
-@router.post("/", response_model=schemas.BookResponse, status_code=201)
+@router.post(
+    "/",
+    response_model=schemas.BookResponse,
+    status_code=201,
+    dependencies=[Depends(get_current_admin)],
+)
 def create_book(book: schemas.BookCreate, db: Session = Depends(get_db)):
     existing = db.query(models.Book).filter(models.Book.isbn == book.isbn).first()
     if existing:
@@ -53,15 +59,25 @@ def get_book(book_id: int, db: Session = Depends(get_db)):
     return book
 
 
-@router.put("/{book_id}", response_model=schemas.BookResponse)
-def update_book(book_id: int, payload: schemas.BookUpdate, db: Session = Depends(get_db)):
+@router.put(
+    "/{book_id}",
+    response_model=schemas.BookResponse,
+    dependencies=[Depends(get_current_admin)],
+)
+def update_book(
+    book_id: int, payload: schemas.BookUpdate, db: Session = Depends(get_db)
+):
     book = db.query(models.Book).filter(models.Book.id == book_id).first()
     if not book:
         raise HTTPException(status_code=404, detail="Livro não encontrado")
 
     update_data = payload.model_dump(exclude_unset=True)
     if "isbn" in update_data and update_data["isbn"] != book.isbn:
-        duplicate = db.query(models.Book).filter(models.Book.isbn == update_data["isbn"]).first()
+        duplicate = (
+            db.query(models.Book)
+            .filter(models.Book.isbn == update_data["isbn"])
+            .first()
+        )
         if duplicate:
             raise HTTPException(status_code=400, detail="ISBN já cadastrado")
 
@@ -73,13 +89,19 @@ def update_book(book_id: int, payload: schemas.BookUpdate, db: Session = Depends
     return book
 
 
-@router.delete("/{book_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{book_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(get_current_admin)],
+)
 def delete_book(book_id: int, db: Session = Depends(get_db)):
     book = db.query(models.Book).filter(models.Book.id == book_id).first()
     if not book:
         raise HTTPException(status_code=404, detail="Livro não encontrado")
     if not book.available:
-        raise HTTPException(status_code=400, detail="Não é possível excluir um livro emprestado")
+        raise HTTPException(
+            status_code=400, detail="Não é possível excluir um livro emprestado"
+        )
     has_history = db.query(models.Loan).filter(models.Loan.book_id == book_id).first()
     if has_history:
         raise HTTPException(

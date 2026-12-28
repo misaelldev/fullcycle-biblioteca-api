@@ -17,11 +17,23 @@ class Settings(BaseSettings):
     smtp_from: str = ""
     reminder_days_before: int = 2
 
+    # Autenticação JWT e admin inicial
+    jwt_secret_key: str = "dev-secret-change-in-production"
+    jwt_algorithm: str = "HS256"
+    jwt_expire_minutes: int = 480
+    admin_name: str = "Administrador"
+    admin_email: str = "admin@biblioteca.local"
+    admin_password: str = "admin123"
+
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @property
     def cors_origins_list(self) -> list[str]:
-        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+        return [
+            origin.strip()
+            for origin in self.cors_origins.split(",")
+            if origin.strip()
+        ]
 
 
 settings = Settings()

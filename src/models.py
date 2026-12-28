@@ -14,6 +14,18 @@ def _ensure_utc(dt: datetime | None) -> datetime | None:
     return dt if dt.tzinfo is not None else dt.replace(tzinfo=UTC)
 
 
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    email = Column(String, unique=True, index=True, nullable=False)
+    hashed_password = Column(String, nullable=False)
+    role = Column(String, default="admin", nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=lambda: datetime.now(UTC), nullable=False)
+
+
 class Book(Base):
     __tablename__ = "books"
 
@@ -50,8 +62,6 @@ class Loan(Base):
     )
     return_date = Column(DateTime, nullable=True)
     returned = Column(Boolean, default=False)
-    return_date = Column(DateTime, nullable=True)
-    returned = Column(Boolean, default=False)
     reminder_sent_at = Column(DateTime, nullable=True)
 
     book = relationship("Book", back_populates="loans")
@@ -69,7 +79,9 @@ class Loan(Base):
         due = _ensure_utc(self.due_date)
         if not due:
             return 0
-        reference = _ensure_utc(self.return_date) if self.returned else datetime.now(UTC)
+        reference = (
+            _ensure_utc(self.return_date) if self.returned else datetime.now(UTC)
+        )
         if not reference or reference <= due:
             return 0
         return max(1, (reference - due).days)

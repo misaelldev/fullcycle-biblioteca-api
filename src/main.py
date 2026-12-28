@@ -3,13 +3,14 @@ import time
 import uuid
 
 import structlog
-from fastapi import FastAPI, Request, Response
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
 from src.config import settings
 from src.database import Base, engine
-from src.routers import books, loans, members, seed
+from src.routers import auth, books, loans, members, seed
+from src.security import ensure_default_admin, get_current_admin
 
 
 def configure_logging() -> None:
@@ -44,6 +45,7 @@ HTTP_REQUEST_DURATION_SECONDS = Histogram(
 )
 
 Base.metadata.create_all(bind=engine)
+ensure_default_admin()
 
 app = FastAPI(title=settings.app_name, version=settings.app_version)
 
@@ -103,10 +105,11 @@ app.add_middleware(
     expose_headers=["X-Request-ID"],
 )
 
+app.include_router(auth.router)
 app.include_router(books.router)
-app.include_router(members.router)
-app.include_router(loans.router)
-app.include_router(seed.router)
+app.include_router(members.router, dependencies=[Depends(get_current_admin)])
+app.include_router(loans.router, dependencies=[Depends(get_current_admin)])
+app.include_router(seed.router, dependencies=[Depends(get_current_admin)])
 
 
 @app.get("/")
