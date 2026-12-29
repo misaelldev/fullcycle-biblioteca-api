@@ -1,7 +1,17 @@
 import { useEffect, useState } from "react";
+import {
+  Navigate,
+  NavLink,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { Toaster, toast } from "sonner";
 import {
   Library,
+  LayoutDashboard,
   BookOpen,
   Users,
   ArrowLeftRight,
@@ -46,9 +56,12 @@ import { LoanModal } from "./components/LoanModal";
 import { ConfirmModal } from "./components/ConfirmModal";
 import { PublicCatalog } from "./components/PublicCatalog";
 import { LoginView } from "./components/LoginView";
+import { OverviewTab } from "./components/OverviewTab";
 
 const SHOW_DEMO_SEED =
   import.meta.env.DEV || import.meta.env.VITE_ENABLE_SEED === "true";
+
+const ADMIN_PATHS = ["/visao-geral", "/acervo", "/leitores", "/emprestimos"];
 
 const inputClass =
   "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-indigo-400";
@@ -70,11 +83,12 @@ function formatBRL(value) {
 }
 
 export default function App() {
-  const [view, setView] = useState("catalog");
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const [authChecking, setAuthChecking] = useState(true);
   const [user, setUser] = useState(null);
 
-  const [tab, setTab] = useState("livros");
   const [books, setBooks] = useState([]);
   const [members, setMembers] = useState([]);
   const [loans, setLoans] = useState([]);
@@ -105,6 +119,9 @@ export default function App() {
 
   // Modal de empréstimo rápido
   const [selectedBookForLoan, setSelectedBookForLoan] = useState(null);
+
+  const fromPath = location.state?.from?.pathname;
+  const loginRedirectPath = ADMIN_PATHS.includes(fromPath) ? fromPath : "/visao-geral";
 
   function toggleTheme() {
     const next = !isDark;
@@ -155,10 +172,14 @@ export default function App() {
       setLoans([]);
       setPendingDelete(null);
       setSelectedBookForLoan(null);
-      setView("login");
+      navigate("/login", { replace: true });
       toast.error("Sessão expirada. Faça login novamente.");
     });
 
+    return () => setUnauthorizedHandler(null);
+  }, [navigate]);
+
+  useEffect(() => {
     async function bootstrap() {
       const token = getStoredToken();
       if (!token) {
@@ -170,12 +191,10 @@ export default function App() {
       try {
         const me = await getMe({ silent: true });
         setUser(me);
-        setView("admin");
         await loadAll();
       } catch {
         clearStoredToken();
         setUser(null);
-        setView("catalog");
         await loadPublicBooks();
       } finally {
         setAuthChecking(false);
@@ -183,15 +202,13 @@ export default function App() {
     }
 
     bootstrap();
-
-    return () => setUnauthorizedHandler(null);
   }, []);
 
   async function handleLogin(credentials) {
     const data = await login(credentials);
     setStoredToken(data.access_token);
     setUser(data.user);
-    setView("admin");
+    navigate(loginRedirectPath, { replace: true });
     toast.success(`Bem-vindo(a), ${data.user.name}!`);
     await loadAll();
   }
@@ -205,13 +222,13 @@ export default function App() {
     setSelectedBookForLoan(null);
     setEditingBookId(null);
     setEditingMemberId(null);
-    setView("catalog");
+    navigate("/", { replace: true });
     toast.success("Você saiu do painel administrativo.");
     await loadPublicBooks();
   }
 
   async function handleOpenAdmin() {
-    setView("admin");
+    navigate("/visao-geral");
     await loadAll();
   }
 
@@ -405,144 +422,93 @@ export default function App() {
     <>
       <Toaster position="top-right" richColors theme={isDark ? "dark" : "light"} />
 
-      {view === "catalog" && (
-        <PublicCatalog
-          books={books}
-          loading={loading}
-          isDark={isDark}
-          onToggleTheme={toggleTheme}
-          isAuthenticated={Boolean(user)}
-          onOpenLogin={() => setView("login")}
-          onOpenAdmin={handleOpenAdmin}
+      <Routes>
+        {/* Catálogo público */}
+        <Route
+          path="/"
+          element={
+            <PublicCatalog
+              books={books}
+              loading={loading}
+              isDark={isDark}
+              onToggleTheme={toggleTheme}
+              isAuthenticated={Boolean(user)}
+              onOpenLogin={() => navigate("/login")}
+              onOpenAdmin={handleOpenAdmin}
+            />
+          }
         />
-      )}
 
-      {view === "login" && (
-        <LoginView
-          isDark={isDark}
-          onToggleTheme={toggleTheme}
-          onBack={() => setView("catalog")}
-          onLogin={handleLogin}
+        {/* Login */}
+        <Route
+          path="/login"
+          element={
+            user ? (
+              <Navigate to={loginRedirectPath} replace />
+            ) : (
+              <LoginView
+                isDark={isDark}
+                onToggleTheme={toggleTheme}
+                onBack={() => navigate("/")}
+                onLogin={handleLogin}
+              />
+            )
+          }
         />
-      )}
 
-      {view === "admin" && (
-        <div className="min-h-screen bg-slate-50 pb-16 transition-colors duration-200 dark:bg-slate-950">
-          {/* Header */}
-          <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-            <div className="mx-auto flex max-w-6xl flex-col justify-between gap-4 px-4 py-5 sm:flex-row sm:items-center sm:px-6">
-              <div className="flex items-center gap-3">
-                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
-                  <Library className="h-6 w-6" />
-                </div>
-                <div>
-                  <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                    Biblioteca Digital
-                  </h1>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Painel administrativo
-                    {user?.name ? ` · ${user.name}` : ""}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                <button
-                  type="button"
-                  onClick={toggleTheme}
-                  aria-label={isDark ? "Ativar modo claro" : "Ativar modo noturno"}
-                  title={isDark ? "Ativar modo claro" : "Ativar modo noturno"}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-400 dark:hover:bg-slate-700 dark:hover:text-amber-300"
-                >
-                  {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setView("catalog")}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                >
-                  <Globe className="h-4 w-4" />
-                  Ver catálogo
-                </button>
-
-                {SHOW_DEMO_SEED && (
-                  <button
-                    onClick={handleSeed}
-                    disabled={seeding}
-                    className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25"
-                  >
-                    <Sparkles className="h-4 w-4" />
-                    {seeding ? "Carregando..." : "Carregar dados de demo"}
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  title="Sair do painel"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-rose-600 transition hover:border-rose-200 hover:bg-rose-50 dark:border-slate-700 dark:bg-slate-800 dark:text-rose-400 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/15"
-                >
-                  <LogOut className="h-4 w-4" />
-                  Sair
-                </button>
-              </div>
-            </div>
-          </header>
-
-          <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
-            {/* KPIs */}
-            <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-              <KpiCard label="Total no acervo" value={books.length} icon={BookOpen} color="indigo" />
-              <KpiCard
-                label="Disponíveis"
-                value={availableBooks.length}
-                icon={CheckCircle2}
-                color="emerald"
+        {/* Rotas administrativas protegidas */}
+        <Route
+          element={
+            user ? (
+              <AdminShell
+                user={user}
+                isDark={isDark}
+                seeding={seeding}
+                booksCount={books.length}
+                availableCount={availableBooks.length}
+                membersCount={members.length}
+                activeLoansCount={activeLoans.length}
+                overdueLoansCount={overdueLoans.length}
+                onToggleTheme={toggleTheme}
+                onViewCatalog={() => navigate("/")}
+                onSeed={handleSeed}
+                onLogout={handleLogout}
               />
-              <KpiCard label="Leitores" value={members.length} icon={Users} color="sky" />
-              <KpiCard
-                label="Emprestados"
-                value={activeLoans.length}
-                icon={ArrowLeftRight}
-                color="amber"
+            ) : (
+              <Navigate to="/login" state={{ from: location }} replace />
+            )
+          }
+        >
+          <Route
+            path="/visao-geral"
+            element={
+              <OverviewTab
+                books={books}
+                loans={loans}
+                loading={loading}
+                sendingReminders={sendingReminders}
+                onSendReminders={handleSendReminders}
+                onReturnLoan={handleReturn}
+                onOpenBooks={(filter) => {
+                  setBookAvailability(filter);
+                  navigate("/acervo");
+                }}
+                onOpenMembers={() => navigate("/leitores")}
+                onOpenLoans={(filter) => {
+                  setLoanFilter(filter);
+                  navigate("/emprestimos");
+                }}
+                formatDate={formatDate}
+                formatBRL={formatBRL}
+                getLoanBookTitle={getLoanBookTitle}
+                getLoanMemberName={getLoanMemberName}
               />
-              <KpiCard
-                label="Em atraso"
-                value={overdueLoans.length}
-                icon={AlertTriangle}
-                color="rose"
-              />
-            </section>
+            }
+          />
 
-            {/* Navegação por abas */}
-            <nav className="mt-7 flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
-              <TabButton
-                active={tab === "livros"}
-                onClick={() => setTab("livros")}
-                icon={BookOpen}
-                label="Acervo"
-                count={books.length}
-              />
-              <TabButton
-                active={tab === "membros"}
-                onClick={() => setTab("membros")}
-                icon={Users}
-                label="Leitores"
-                count={members.length}
-              />
-              <TabButton
-                active={tab === "emprestimos"}
-                onClick={() => setTab("emprestimos")}
-                icon={ArrowLeftRight}
-                label="Empréstimos"
-                count={activeLoans.length}
-                alertCount={overdueLoans.length}
-              />
-            </nav>
-
-            {/* ABA: LIVROS */}
-            {tab === "livros" && (
+          <Route
+            path="/acervo"
+            element={
               <section className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
                 <form
                   onSubmit={handleBookSubmit}
@@ -727,10 +693,12 @@ export default function App() {
                   )}
                 </div>
               </section>
-            )}
+            }
+          />
 
-            {/* ABA: MEMBROS */}
-            {tab === "membros" && (
+          <Route
+            path="/leitores"
+            element={
               <section className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
                 <form
                   onSubmit={handleMemberSubmit}
@@ -857,10 +825,12 @@ export default function App() {
                   )}
                 </div>
               </section>
-            )}
+            }
+          />
 
-            {/* ABA: EMPRÉSTIMOS */}
-            {tab === "emprestimos" && (
+          <Route
+            path="/emprestimos"
+            element={
               <section className="mt-6 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
@@ -984,9 +954,16 @@ export default function App() {
                   </div>
                 )}
               </section>
-            )}
-          </main>
+            }
+          />
+        </Route>
 
+        {/* Qualquer rota desconhecida volta para o catálogo público */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+
+      {user && (
+        <>
           <LoanModal
             book={selectedBookForLoan}
             members={members}
@@ -1006,9 +983,121 @@ export default function App() {
             onClose={() => setPendingDelete(null)}
             onConfirm={handleConfirmDelete}
           />
-        </div>
+        </>
       )}
     </>
+  );
+}
+
+function AdminShell({
+  user,
+  isDark,
+  seeding,
+  booksCount,
+  availableCount,
+  membersCount,
+  activeLoansCount,
+  overdueLoansCount,
+  onToggleTheme,
+  onViewCatalog,
+  onSeed,
+  onLogout,
+}) {
+  return (
+    <div className="min-h-screen bg-slate-50 pb-16 transition-colors duration-200 dark:bg-slate-950">
+      <header className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="mx-auto flex max-w-6xl flex-col justify-between gap-4 px-4 py-5 sm:flex-row sm:items-center sm:px-6">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
+              <Library className="h-6 w-6" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                Biblioteca Digital
+              </h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Painel administrativo
+                {user?.name ? ` · ${user.name}` : ""}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={isDark ? "Ativar modo claro" : "Ativar modo noturno"}
+              title={isDark ? "Ativar modo claro" : "Ativar modo noturno"}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-400 dark:hover:bg-slate-700 dark:hover:text-amber-300"
+            >
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={onViewCatalog}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              <Globe className="h-4 w-4" />
+              Ver catálogo
+            </button>
+
+            {SHOW_DEMO_SEED && (
+              <button
+                onClick={onSeed}
+                disabled={seeding}
+                className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50 dark:border-indigo-500/30 dark:bg-indigo-500/15 dark:text-indigo-300 dark:hover:bg-indigo-500/25"
+              >
+                <Sparkles className="h-4 w-4" />
+                {seeding ? "Carregando..." : "Carregar dados de demo"}
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onLogout}
+              title="Sair do painel"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-rose-600 transition hover:border-rose-200 hover:bg-rose-50 dark:border-slate-700 dark:bg-slate-800 dark:text-rose-400 dark:hover:border-rose-500/40 dark:hover:bg-rose-500/15"
+            >
+              <LogOut className="h-4 w-4" />
+              Sair
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-4 pt-6 sm:px-6">
+        {/* KPIs */}
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <KpiCard label="Total no acervo" value={booksCount} icon={BookOpen} color="indigo" />
+          <KpiCard label="Disponíveis" value={availableCount} icon={CheckCircle2} color="emerald" />
+          <KpiCard label="Leitores" value={membersCount} icon={Users} color="sky" />
+          <KpiCard
+            label="Emprestados"
+            value={activeLoansCount}
+            icon={ArrowLeftRight}
+            color="amber"
+          />
+          <KpiCard label="Em atraso" value={overdueLoansCount} icon={AlertTriangle} color="rose" />
+        </section>
+
+        {/* Navegação por URL */}
+        <nav className="mt-7 flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
+          <TabLink to="/visao-geral" icon={LayoutDashboard} label="Visão geral" />
+          <TabLink to="/acervo" icon={BookOpen} label="Acervo" count={booksCount} />
+          <TabLink to="/leitores" icon={Users} label="Leitores" count={membersCount} />
+          <TabLink
+            to="/emprestimos"
+            icon={ArrowLeftRight}
+            label="Empréstimos"
+            count={activeLoansCount}
+            alertCount={overdueLoansCount}
+          />
+        </nav>
+
+        <Outlet />
+      </main>
+    </div>
   );
 }
 
@@ -1034,32 +1123,40 @@ function KpiCard({ label, value, icon: Icon, color }) {
   );
 }
 
-function TabButton({ active, onClick, icon: Icon, label, count, alertCount = 0 }) {
+function TabLink({ to, icon: Icon, label, count, alertCount = 0 }) {
   return (
-    <button
-      onClick={onClick}
-      className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
-        active
-          ? "bg-indigo-600 text-white shadow-2xs"
-          : "text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
-      }`}
+    <NavLink
+      to={to}
+      className={({ isActive }) =>
+        `inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+          isActive
+            ? "bg-indigo-600 text-white shadow-2xs"
+            : "text-slate-600 hover:bg-slate-200/60 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+        }`
+      }
     >
-      <Icon className="h-4 w-4" />
-      {label}
-      <span
-        className={`rounded-full px-2 py-0.5 text-xs ${
-          active
-            ? "bg-indigo-500 text-white"
-            : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-        }`}
-      >
-        {count}
-      </span>
-      {alertCount > 0 && (
-        <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
-          {alertCount}
-        </span>
+      {({ isActive }) => (
+        <>
+          <Icon className="h-4 w-4" />
+          {label}
+          {typeof count === "number" && (
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs ${
+                isActive
+                  ? "bg-indigo-500 text-white"
+                  : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+              }`}
+            >
+              {count}
+            </span>
+          )}
+          {alertCount > 0 && (
+            <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+              {alertCount}
+            </span>
+          )}
+        </>
       )}
-    </button>
+    </NavLink>
   );
 }
