@@ -7,7 +7,7 @@ Aceito
 Precisávamos de um framework Python moderno para construir uma API REST de gerenciamento de biblioteca, com suporte a validação de dados, ORM e boa experiência de desenvolvimento.
 
 ## Decisão
-Escolhemos **FastAPI** como framework web e **SQLAlchemy** como ORM, com **PostgreSQL** como banco de dados.
+Escolhi **FastAPI** como framework web e **SQLAlchemy** como ORM, com **PostgreSQL** como banco de dados.
 
 ### Alternativas consideradas
 - **Flask + Flask-SQLAlchemy**: mais maduro, mas exige mais boilerplate e validação manual.
